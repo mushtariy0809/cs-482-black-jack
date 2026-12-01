@@ -33,6 +33,11 @@ const playerSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  profileLevel: {
+    type: String,
+    enum: ['rookie', 'beginner', 'intermediate', 'expert', 'master'],
+    default: 'rookie'
+  },
   friends: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Player'
@@ -71,10 +76,14 @@ playerSchema.statics.updateProfile = function(playerId, updates) {
     allowedUpdates.profilePicture = updates.profilePicture;
   }
 
+  if (updates.profileLevel !== undefined) {
+    allowedUpdates.profileLevel = updates.profileLevel;
+  }
+
   return this.findByIdAndUpdate(
     playerId,
     { $set: allowedUpdates },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 };
 

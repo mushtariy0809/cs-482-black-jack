@@ -1,5 +1,17 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { API_URL } from '../apiUrl.js';
+
+function MessageTime({ value }) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return (
+    <time className="feedback-message-time" dateTime={date.toISOString()}>
+      {date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+    </time>
+  );
+}
 
 export default function FeedbackModal({ player, onClose }) {
   const [view, setView] = useState('new');
@@ -11,13 +23,26 @@ export default function FeedbackModal({ player, onClose }) {
   const [sending, setSending] = useState(false);
   const [tickets, setTickets] = useState([]);
   const [selectedTicketId, setSelectedTicketId] = useState('');
+  const conversationRef = useRef(null);
+  const [replyMessage, setReplyMessage] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+  const [replyError, setReplyError] = useState('');
   const [loadingTickets, setLoadingTickets] = useState(false);
   const [ticketError, setTicketError] = useState('');
 
   const selectedTicket = tickets.find(ticket => ticket._id === selectedTicketId) ?? null;
 
+  useLayoutEffect(() => {
+    if (selectedTicketId && conversationRef.current) {
+      conversationRef.current.scrollTop = conversationRef.current.scrollHeight;
+    }
+  }, [selectedTicketId, selectedTicket?.replies?.length]);
+
   async function showMyFeedback() {
     setView('mine');
+    setSelectedTicketId('');
+    setReplyMessage('');
+    setReplyError('');
     setTicketError('');
     setLoadingTickets(true);
 
@@ -32,13 +57,42 @@ export default function FeedbackModal({ player, onClose }) {
       }
 
       setTickets(data);
-      setSelectedTicketId(current => (
-        data.some(ticket => ticket._id === current) ? current : (data[0]?._id ?? '')
-      ));
     } catch (requestError) {
       setTicketError(requestError.message);
     } finally {
       setLoadingTickets(false);
+    }
+  }
+
+  async function sendReply(event) {
+    event.preventDefault();
+    const message = replyMessage.trim();
+    if (!selectedTicket || !message) return;
+
+    setReplyError('');
+    setSendingReply(true);
+
+    try {
+      const response = await fetch(`${API_URL}/api/feedback/${selectedTicket._id}/replies`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${player.token}`
+        },
+        body: JSON.stringify({ message })
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to send your message.');
+      }
+
+      setTickets(current => current.map(ticket => ticket._id === data._id ? data : ticket));
+      setReplyMessage('');
+    } catch (requestError) {
+      setReplyError(requestError.message);
+    } finally {
+      setSendingReply(false);
     }
   }
 
@@ -78,7 +132,7 @@ export default function FeedbackModal({ player, onClose }) {
       }}
     >
       <section
-        className="feedback-dialog"
+        className={`feedback-dialog${view === 'mine' && selectedTicket ? ' feedback-dialog-chat' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="feedback-dialog-title"
@@ -109,40 +163,104 @@ export default function FeedbackModal({ player, onClose }) {
           </button>
         </div>
         {view === 'mine' ? (
-          <section className="feedback-history" aria-label="Your feedback tickets">
+          <section
+            className={`feedback-history${selectedTicket ? ' feedback-history-chat' : ''}`}
+            aria-label="Your feedback tickets"
+          >
             {ticketError && <p className="feedback-form-error" role="alert">{ticketError}</p>}
             {loadingTickets ? (
               <p className="feedback-history-empty">Loading your tickets…</p>
             ) : tickets.length ? (
-              <>
-                <div className="feedback-history-list">
-                  {tickets.map(ticket => (
+              selectedTicket ? (
+                <div className="feedback-chat">
+                  <div className="feedback-chat-header">
                     <button
+                      className="feedback-back-to-tickets"
                       type="button"
-                      key={ticket._id}
-                      className={ticket._id === selectedTicketId ? 'active' : ''}
-                      onClick={() => setSelectedTicketId(ticket._id)}
+                      aria-label="Back to tickets"
+                      onClick={() => {
+                        setSelectedTicketId('');
+                        setReplyMessage('');
+                        setReplyError('');
+                      }}
                     >
-                      <strong>{ticket.title}</strong>
-                      <span>{ticket.status} · {ticket.importance} importance</span>
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M19 12H5m7 7-7-7 7-7" />
+                      </svg>
                     </button>
-                  ))}
-                </div>
-                {selectedTicket && (
-                  <div className="feedback-history-detail">
-                    <p className="feedback-history-description">{selectedTicket.description}</p>
+                    <div>
+                      <h3>{selectedTicket.title}</h3>
+                      <div className="feedback-ticket-badges">
+                        <span className={`feedback-ticket-status feedback-ticket-status-${selectedTicket.status}`}>
+                          {selectedTicket.status}
+                        </span>
+                        <span className={`feedback-ticket-importance feedback-ticket-importance-${selectedTicket.importance}`}>
+                          {selectedTicket.importance} Importance
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    className="feedback-history-detail"
+                    role="log"
+                    aria-label={`Conversation for ${selectedTicket.title}`}
+                    aria-live="polite"
+                    ref={conversationRef}
+                  >
+                    <article className="feedback-history-message feedback-player-message">
+                      <strong>You</strong>
+                      <p>{selectedTicket.description}</p>
+                      <MessageTime value={selectedTicket.createdAt} />
+                    </article>
                     {(selectedTicket.replies || []).map((item, index) => (
-                      <article className="feedback-history-reply" key={`${item.createdAt}-${index}`}>
-                        <strong>{item.senderRole === 'admin' ? 'ADMIN' : 'You'}</strong>
+                      <article
+                        className={`feedback-history-message ${item.senderRole === 'admin' ? 'feedback-admin-message' : 'feedback-player-message'}`}
+                        key={`${item.createdAt}-${index}`}
+                      >
+                        <strong>{item.senderRole === 'admin' ? 'Admin' : 'You'}</strong>
                         <p>{item.message}</p>
+                        <MessageTime value={item.createdAt} />
                       </article>
                     ))}
                     {!selectedTicket.replies?.length && (
                       <p className="feedback-history-empty">The admin has not replied yet.</p>
                     )}
                   </div>
-                )}
-              </>
+                  <form className="feedback-reply-form" onSubmit={sendReply}>
+                    <label className="visually-hidden" htmlFor="feedback-reply-message">Message to admin</label>
+                    <textarea
+                      id="feedback-reply-message"
+                      value={replyMessage}
+                      onChange={event => setReplyMessage(event.target.value)}
+                      maxLength="2000"
+                      rows="3"
+                      placeholder="Write a message..."
+                      required
+                    />
+                    {replyError && <p className="feedback-form-error" role="alert">{replyError}</p>}
+                    <button type="submit" disabled={sendingReply || !replyMessage.trim()}>
+                      {sendingReply ? 'Sending…' : 'Send message'}
+                    </button>
+                  </form>
+                </div>
+              ) : (
+                <div className="feedback-history-list">
+                  {tickets.map(ticket => (
+                    <button
+                      type="button"
+                      key={ticket._id}
+                      onClick={() => {
+                        setSelectedTicketId(ticket._id);
+                        setReplyMessage('');
+                        setReplyError('');
+                      }}
+                    >
+                      <strong>{ticket.title}</strong>
+                      <span>{ticket.status} · {ticket.importance} importance</span>
+                    </button>
+                  ))}
+                </div>
+              )
             ) : (
               <p className="feedback-history-empty">You haven’t submitted any tickets yet.</p>
             )}

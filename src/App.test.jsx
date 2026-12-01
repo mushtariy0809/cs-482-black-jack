@@ -29,14 +29,14 @@ vi.mock('./lobby/Lobby.jsx', () => ({ default: () => <p>Lobby screen</p> }));
 describe('App navigation', () => {
   it('opens on the welcome screen', () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'A good hand. Better company.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'A good hand, Better company' })).toBeInTheDocument();
   });
 
   it('Start the game asks a new visitor to log in', async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'Start the game' }));
-    expect(screen.getByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
   });
 
   it('Continue as Guest goes to the lobby with chips shown', async () => {
@@ -54,7 +54,7 @@ describe('App navigation', () => {
     await user.click(screen.getByRole('button', { name: 'Continue as Guest' }));
     await user.click(screen.getByRole('button', { name: 'Exit guest session' }));
 
-    expect(await screen.findByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
   });
 
   it('routes an admin login to the admin dashboard, not the player lobby', async () => {

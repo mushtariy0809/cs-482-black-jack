@@ -52,6 +52,43 @@ async function listMyFeedback(req, res) {
   }
 }
 
+async function addPlayerReply(req, res) {
+  const { ticketId } = req.params;
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+
+  if (!mongoose.isValidObjectId(ticketId)) {
+    return res.status(400).json({ message: 'Invalid feedback ticket.' });
+  }
+  if (!message || message.length > 2000) {
+    return res.status(400).json({
+      message: 'Enter a message of 2,000 characters or fewer.'
+    });
+  }
+
+  try {
+    const ticket = await populateTicket(
+      FeedbackTicket.findOneAndUpdate(
+        { _id: ticketId, submittedBy: req.player._id },
+        {
+          $push: {
+            replies: {
+              sender: req.player._id,
+              senderRole: 'player',
+              message
+            }
+          }
+        },
+        { returnDocument: 'after', runValidators: true }
+      )
+    );
+    if (!ticket) return res.status(404).json({ message: 'Feedback ticket not found.' });
+    return res.json(ticket);
+  } catch (error) {
+    console.error('Player feedback reply error:', error.message);
+    return res.status(500).json({ message: 'Unable to send your message.' });
+  }
+}
+
 async function listFeedback(req, res) {
   try {
     const tickets = await populateTicket(
@@ -99,7 +136,7 @@ async function updateFeedback(req, res) {
   try {
     const ticket = await populateTicket(
       FeedbackTicket.findByIdAndUpdate(ticketId, update, {
-        new: true,
+        returnDocument: 'after',
         runValidators: true
       })
     );
@@ -114,6 +151,7 @@ async function updateFeedback(req, res) {
 module.exports = {
   submitFeedback,
   listMyFeedback,
+  addPlayerReply,
   listFeedback,
   updateFeedback
 };

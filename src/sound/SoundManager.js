@@ -82,7 +82,7 @@ export function play(name, { rate = 1, volume = 1 } = {}) {
 }
 
 function startMusic(name) {
-  if (currentMusic?.name === name) return;
+  if (currentMusic?.name === name && currentMusic.howl.playing()) return;
 
   // Fade out whatever is playing
   if (currentMusic) {
@@ -101,22 +101,25 @@ function startMusic(name) {
     loop: true,
     volume: 0
   });
+  howl.on('playerror', () => {
+    if (currentMusic?.howl === howl) currentMusic = null;
+  });
+  currentMusic = { name, howl };
   howl.play();
   howl.fade(0, track.volume * settings.music, CROSSFADE_MS);
-  currentMusic = { name, howl };
 }
 
-// 'lobby', 'table' or null. Waits for the first click/keypress (browser autoplay rules).
+// 'lobby', 'table' or null. Try immediately; browsers that block autoplay retry after a gesture.
 export function setMusic(name) {
   wantedMusic = name;
-  if (unlocked) startMusic(name);
+  startMusic(name);
 }
 
 function unlock() {
   if (unlocked) return;
   unlocked = true;
   applyVolumes();
-  startMusic(wantedMusic);
+  if (!currentMusic?.howl.playing()) startMusic(wantedMusic);
 }
 
 export function getSettings() {

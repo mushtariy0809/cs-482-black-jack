@@ -56,10 +56,12 @@
   padding: 26px 32px;
 }
 
-.hero-pill {
+.pill.hero-pill {
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.4px;
+  background: linear-gradient(#143b2d, #071b14);
+  border-color: #647049;
 }
 
 .hero-copy h2 {
@@ -535,13 +537,37 @@
 /* Chips counter in the header */
 
 .chips-counter {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
   border: 1px solid #605d35;
   border-radius: 25px;
-  padding: 8px 20px;
+  background: none;
+  box-shadow: none;
   white-space: nowrap;
+}
+
+.chips-counter-icon {
+  display: block;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .65));
+}
+
+.chips-counter-text {
+  font-family: Inter, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 1100px) {
@@ -585,8 +611,19 @@
   }
 
   .chips-counter {
+    min-width: 0;
+    height: 32px;
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .chips-counter-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .chips-counter-text {
     font-size: 12px;
-    padding: 6px 12px;
   }
 
   .lobby-tables {

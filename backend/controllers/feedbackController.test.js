@@ -5,6 +5,7 @@ const FeedbackTicket = require('../models/FeedbackTicket');
 const {
   submitFeedback,
   listMyFeedback,
+  addPlayerReply,
   updateFeedback
 } = require('./feedbackController');
 
@@ -86,6 +87,65 @@ test('lists only the authenticated player’s own feedback', async t => {
   assert.deepEqual(res.body, tickets);
 });
 
+test('player can reply to their own ticket', async t => {
+  const ticketId = new mongoose.Types.ObjectId();
+  const playerId = new mongoose.Types.ObjectId();
+  const ticket = { _id: ticketId, replies: [] };
+  let update;
+  t.mock.method(FeedbackTicket, 'findOneAndUpdate', (filter, changes, options) => {
+    update = { filter, changes, options };
+    return queryResult(ticket);
+  });
+  const res = response();
+
+  await addPlayerReply({
+    params: { ticketId: String(ticketId) },
+    player: { _id: playerId },
+    body: { message: '  More information  ' }
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(update.filter, { _id: String(ticketId), submittedBy: playerId });
+  assert.deepEqual(update.changes, {
+    $push: {
+      replies: {
+        sender: playerId,
+        senderRole: 'player',
+        message: 'More information'
+      }
+    }
+  });
+  assert.deepEqual(update.options, { returnDocument: 'after', runValidators: true });
+  assert.equal(res.body, ticket);
+});
+
+test('rejects empty player replies and does not expose tickets owned by others', async t => {
+  const ticketId = new mongoose.Types.ObjectId();
+  let filter;
+  t.mock.method(FeedbackTicket, 'findOneAndUpdate', query => {
+    filter = query;
+    return queryResult(null);
+  });
+  const player = { _id: new mongoose.Types.ObjectId() };
+
+  const invalidRes = response();
+  await addPlayerReply({
+    params: { ticketId: String(ticketId) },
+    player,
+    body: { message: '   ' }
+  }, invalidRes);
+  assert.equal(invalidRes.statusCode, 400);
+
+  const missingRes = response();
+  await addPlayerReply({
+    params: { ticketId: String(ticketId) },
+    player,
+    body: { message: 'A reply' }
+  }, missingRes);
+  assert.deepEqual(filter, { _id: String(ticketId), submittedBy: player._id });
+  assert.equal(missingRes.statusCode, 404);
+});
+
 test('admin can reply and update the status of a ticket', async t => {
   const ticketId = new mongoose.Types.ObjectId();
   const adminId = new mongoose.Types.ObjectId();
@@ -114,6 +174,6 @@ test('admin can reply and update the status of a ticket', async t => {
       }
     }
   });
-  assert.deepEqual(update.options, { new: true, runValidators: true });
+  assert.deepEqual(update.options, { returnDocument: 'after', runValidators: true });
   assert.equal(res.body, ticket);
 });

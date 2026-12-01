@@ -71,7 +71,7 @@ export default function ProfileMenu({
           </button>
 
           <button onClick={pick(onLogOut)}>
-            <span className="profile-menu-icon">🚪</span>
+            <img className="profile-menu-icon logout-menu-icon" src="/assets/logout-icon.png" alt="" />
             <span className="profile-menu-label">Log Out</span>
           </button>
         </div>

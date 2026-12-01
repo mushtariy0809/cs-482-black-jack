@@ -6,6 +6,7 @@ const GameHistory = require('../models/GameHistory');
 const bcrypt = require('bcryptjs');
 const {
   getOverview,
+  listPlayers,
   createPlayer,
   updatePlayerRole,
   grantPlayerChips,
@@ -27,12 +28,14 @@ function response() {
   };
 }
 
-test('admin overview returns stored game results and live table data', async t => {
+test('admin overview returns stored game results and distinct connected accounts', async t => {
   t.mock.method(Player, 'countDocuments', async () => 3);
   t.mock.method(GameHistory, 'countDocuments', async () => 8);
   t.mock.method(GameHistory, 'aggregate', async pipeline => (
     pipeline[0].$group?._id === '$result'
       ? [{ _id: 'win', count: 5 }, { _id: 'loss', count: 2 }, { _id: 'push', count: 1 }]
+      : pipeline.some(stage => stage.$lookup)
+        ? [{ playerId: 'player1', username: 'Mush', wins: 3 }]
       : [{ _id: '2026-11-12', count: 4 }]
   ));
 
@@ -40,7 +43,17 @@ test('admin overview returns stored game results and live table data', async t =
   await getOverview({
     app: {
       locals: {
-        io: { engine: { clientsCount: 6 } },
+        io: {
+          engine: { clientsCount: 6 },
+          sockets: {
+            sockets: new Map([
+              ['socket1', { data: { client: { playerId: 'player1' } } }],
+              ['socket2', { data: { client: { playerId: 'player1' } } }],
+              ['socket3', { data: { client: { playerId: 'player2' } } }],
+              ['socket4', { data: { client: {} } }]
+            ])
+          }
+        },
         tableStore: {
           list: () => [{
             id: 'table1',
@@ -60,10 +73,60 @@ test('admin overview returns stored game results and live table data', async t =
 
   assert.equal(res.body.metrics.players, 3);
   assert.equal(res.body.metrics.rounds, 8);
-  assert.equal(res.body.metrics.onlineNow, 6);
+  assert.equal(res.body.metrics.onlineNow, 2);
   assert.equal(res.body.metrics.activeTables, 1);
   assert.deepEqual(res.body.results, { win: 5, loss: 2, push: 1 });
+  assert.deepEqual(res.body.leaderboard, [
+    { playerId: 'player1', username: 'Mush', wins: 3 }
+  ]);
+  const leaderboardPipeline = GameHistory.aggregate.mock.calls.find(
+    call => call.arguments[0].some(stage => stage.$lookup)
+  ).arguments[0];
+  assert.deepEqual(leaderboardPipeline.find(stage => stage.$limit)?.$limit, 5);
   assert.equal(res.body.tables[0].name, 'Green Room');
+});
+
+test('admin player list includes profile pictures', async t => {
+  const players = [{
+    _id: 'player1',
+    username: 'Mush',
+    email: 'mush@example.com',
+    profilePicture: '/assets/avatar2.jpg'
+  }, {
+    _id: 'player2',
+    username: 'Ace',
+    email: 'ace@example.com'
+  }];
+  const query = {
+    select: t.mock.fn(function (fields) {
+      assert.match(fields, /profilePicture/);
+      return this;
+    }),
+    sort() { return this; },
+    limit() { return this; },
+    lean: async () => players
+  };
+  t.mock.method(Player, 'find', () => query);
+
+  const res = response();
+  await listPlayers({
+    query: {},
+    app: {
+      locals: {
+        io: {
+          sockets: {
+            sockets: new Map([
+              ['socket1', { data: { client: { playerId: 'player1' } } }]
+            ])
+          }
+        }
+      }
+    }
+  }, res);
+
+  assert.equal(res.body[0].profilePicture, '/assets/avatar2.jpg');
+  assert.equal(res.body[0].online, true);
+  assert.equal(res.body[1].online, false);
 });
 
 test('last admin cannot be demoted', async t => {

@@ -14,12 +14,23 @@ function publicPlayer(player) {
     email: player.email,
     role: player.role || 'player',
     chips: player.chips ?? 1000,
+    profilePicture: player.profilePicture || '',
     createdAt: player.createdAt
   };
 }
 
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getOnlinePlayerIds(io) {
+  const sockets = io?.sockets?.sockets?.values() || [];
+  const playerIds = new Set();
+  for (const socket of sockets) {
+    const playerId = socket.data?.client?.playerId;
+    if (playerId) playerIds.add(String(playerId));
+  }
+  return playerIds;
 }
 
 async function getOverview(req, res) {
@@ -31,7 +42,7 @@ async function getOverview(req, res) {
       now.getUTCDate() - 6
     ));
 
-    const [players, rounds, resultCounts, recordedDailyRounds] = await Promise.all([
+    const [players, rounds, resultCounts, recordedDailyRounds, leaderboard] = await Promise.all([
       Player.countDocuments(),
       GameHistory.countDocuments(),
       GameHistory.aggregate([
@@ -48,6 +59,29 @@ async function getOverview(req, res) {
           }
         },
         { $sort: { _id: 1 } }
+      ]),
+      GameHistory.aggregate([
+        { $match: { result: 'win' } },
+        { $group: { _id: '$player', wins: { $sum: 1 } } },
+        {
+          $lookup: {
+            from: Player.collection.name,
+            localField: '_id',
+            foreignField: '_id',
+            as: 'playerInfo'
+          }
+        },
+        { $unwind: '$playerInfo' },
+        { $sort: { wins: -1, _id: 1 } },
+        { $limit: 5 },
+        {
+          $project: {
+            _id: 0,
+            playerId: { $toString: '$_id' },
+            username: '$playerInfo.username',
+            wins: 1
+          }
+        }
       ])
     ]);
     const dailyCounts = new Map(recordedDailyRounds.map(day => [day._id, day.count]));
@@ -80,11 +114,12 @@ async function getOverview(req, res) {
       metrics: {
         players,
         rounds,
-        onlineNow: req.app.locals.io?.engine?.clientsCount ?? 0,
+        onlineNow: getOnlinePlayerIds(req.app?.locals?.io).size,
         activeTables: tables.filter(table => table.players > 0).length
       },
       results,
       dailyRounds,
+      leaderboard,
       tables
     });
   } catch (error) {
@@ -108,12 +143,17 @@ async function listPlayers(req, res) {
       : {};
 
     const players = await Player.find(query)
-      .select('username email role chips createdAt')
+      .select('username email role chips profilePicture createdAt')
       .sort({ createdAt: -1 })
       .limit(500)
       .lean();
 
-    return res.json(players.map(publicPlayer));
+    const onlinePlayerIds = getOnlinePlayerIds(req.app?.locals?.io);
+
+    return res.json(players.map(player => ({
+      ...publicPlayer(player),
+      online: onlinePlayerIds.has(String(player._id))
+    })));
   } catch (error) {
     console.error('Admin player list error:', error.message);
     return res.status(500).json({ message: 'Unable to load players.' });

@@ -381,7 +381,8 @@ export default function App() {
       },
       body: JSON.stringify({
         username: updatedProfile.name,
-        profilePicture: updatedProfile.profilePicture
+        profilePicture: updatedProfile.profilePicture,
+        profileLevel: updatedProfile.profileLevel
       })
     });
     const data = await response.json();
@@ -393,7 +394,8 @@ export default function App() {
     setPlayer({
       ...player,
       name: data.player.username,
-      profilePicture: data.player.profilePicture
+      profilePicture: data.player.profilePicture,
+      profileLevel: data.player.profileLevel
     });
     home();
   }
@@ -480,7 +482,7 @@ export default function App() {
           <AuthScreen
             mode={authMode}
             setMode={setAuthMode}
-            onSuccess={({ name, id, email, token, role, chips: accountChips, profilePicture }) => enterLobby({ type: 'registered', name, id, email, token, role, chips: accountChips, profilePicture })}
+            onSuccess={({ name, id, email, token, role, chips: accountChips, profilePicture, profileLevel }) => enterLobby({ type: 'registered', name, id, email, token, role, chips: accountChips, profilePicture, profileLevel })}
             onGuest={() => enterLobby(GUEST)}
           />
         );
@@ -556,7 +558,7 @@ export default function App() {
             adButton={<WatchAdButton status={ads.status} onWatch={watchAd} />}
           />
 
-          <main ref={main} tabIndex="-1">
+          <main ref={main} className={screen === 'profile' ? 'profile-screen' : ''} tabIndex="-1">
             {inviteCode && !player && (
               <p className="invite-banner" role="status">
                 You've been invited to a table. Log in or play as a guest to take your seat.

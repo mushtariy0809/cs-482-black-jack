@@ -130,7 +130,7 @@ export default function Lobby({ onJoined, onCreate, autoJoinId = null, autoJoinC
   return (
     <div className="lobby">
       <div className="lobby-title">
-        <h1>Find your table.</h1>
+        <h1>Find your table</h1>
         <button className="primary create-button" onClick={onCreate} disabled={!onCreate}>
           + Create table
         </button>

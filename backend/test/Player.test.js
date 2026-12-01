@@ -25,6 +25,7 @@ test('validates successfully with required fields and initializes default values
   });
 
   assert.equal(doc.profilePicture, '');
+  assert.equal(doc.profileLevel, 'rookie');
   assert.equal(doc.role, 'player');
   assert.deepEqual(doc.friends, []);
   assert.deepEqual(doc.sentFriendRequests, []);
@@ -55,6 +56,32 @@ test('accepts custom profilePicture', async () => {
   });
 
   assert.equal(doc.profilePicture, 'https://example.com/avatar.png');
+});
+
+test('validates a supported profile level', async () => {
+  const doc = new Player({
+    username: 'ranked_player',
+    email: 'ranked@cards.com',
+    password: 'password123',
+    profileLevel: 'master'
+  });
+
+  await assert.doesNotReject(async () => {
+    await doc.validate();
+  });
+
+  assert.equal(doc.profileLevel, 'master');
+});
+
+test('rejects an unsupported profile level', async () => {
+  const doc = new Player({
+    username: 'invalid_rank',
+    email: 'invalid@cards.com',
+    password: 'password123',
+    profileLevel: 'legend'
+  });
+
+  await assert.rejects(doc.validate(), { name: 'ValidationError' });
 });
 
 test('accepts valid ObjectIds in friend arrays', async () => {

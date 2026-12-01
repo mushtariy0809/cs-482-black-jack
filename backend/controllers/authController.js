@@ -3,6 +3,8 @@ const bcrypt = require('bcryptjs');
 const Player = require('../models/Player');
 const jwt = require('jsonwebtoken');
 
+const PROFILE_LEVELS = ['rookie', 'beginner', 'intermediate', 'expert', 'master'];
+
 const generateToken = (player) => {
   return jwt.sign(
     {
@@ -70,7 +72,8 @@ const registerPlayer = async (req, res) => {
         email: player.email,
         role: player.role || 'player',
         chips: player.chips ?? 1000,
-        profilePicture: player.profilePicture || ''
+        profilePicture: player.profilePicture || '',
+        profileLevel: player.profileLevel || 'rookie'
       }
     });
   } catch (error) {
@@ -124,7 +127,8 @@ const loginPlayer = async (req, res) => {
         email: player.email,
         role: player.role || 'player',
         chips: player.chips ?? 1000,
-        profilePicture: player.profilePicture || ''
+        profilePicture: player.profilePicture || '',
+        profileLevel: player.profileLevel || 'rookie'
       }
     });
   } catch (error) {
@@ -137,30 +141,34 @@ const loginPlayer = async (req, res) => {
 };
 
 const updatePlayerProfile = async (req, res) => {
-  const { username, profilePicture } = req.body;
+  const { username, profilePicture, profileLevel } = req.body;
 
   if (
     (username !== undefined && (typeof username !== 'string' || !username.trim())) ||
-    (profilePicture !== undefined && typeof profilePicture !== 'string')
+    (profilePicture !== undefined && typeof profilePicture !== 'string') ||
+    (profileLevel !== undefined &&
+      (typeof profileLevel !== 'string' || !PROFILE_LEVELS.includes(profileLevel)))
   ) {
     return res.status(400).json({ message: 'Invalid profile information.' });
   }
 
-  if (username === undefined && profilePicture === undefined) {
+  if (username === undefined && profilePicture === undefined && profileLevel === undefined) {
     return res.status(400).json({ message: 'No profile changes were provided.' });
   }
 
   try {
     const updatedPlayer = await Player.updateProfile(req.player._id, {
       ...(username !== undefined ? { username: username.trim() } : {}),
-      ...(profilePicture !== undefined ? { profilePicture } : {})
+      ...(profilePicture !== undefined ? { profilePicture } : {}),
+      ...(profileLevel !== undefined ? { profileLevel } : {})
     });
 
     return res.json({
       player: {
         id: updatedPlayer._id,
         username: updatedPlayer.username,
-        profilePicture: updatedPlayer.profilePicture || ''
+        profilePicture: updatedPlayer.profilePicture || '',
+        profileLevel: updatedPlayer.profileLevel || 'rookie'
       }
     });
   } catch (error) {

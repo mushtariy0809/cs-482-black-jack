@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import FriendsScreen from './FriendsScreen.jsx';
 import { mockFetch } from '../test/setup.js';
@@ -16,11 +16,48 @@ describe('FriendsScreen', () => {
   });
 
   it('shows friends and pending requests', async () => {
-    mockFetch([lists([{ _id: 'f1', username: 'jorge' }], [{ _id: 'r1', username: 'michele' }])]);
-    render(<FriendsScreen player={me} onBack={() => {}} />);
+    mockFetch([lists(
+      [{ _id: 'f1', username: 'jorge', profilePicture: '/assets/avatar2.jpg' }],
+      [{ _id: 'r1', username: 'michele' }]
+    )]);
+    const { container } = render(<FriendsScreen player={me} onBack={() => {}} />);
 
     expect(await screen.findByText('jorge')).toBeInTheDocument();
     expect(screen.getByText('michele')).toBeInTheDocument();
+    expect(container.querySelector('.friend-avatar img')).toHaveAttribute('src', '/assets/avatar2.jpg');
+  });
+
+  it('refreshes friend profile pictures while the friends view is open', async () => {
+    vi.useFakeTimers();
+    let requestCount = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      requestCount += 1;
+      const profilePicture = requestCount === 1 ? '/assets/avatar1.jpg' : '/assets/avatar3.jpg';
+      return {
+        ok: true,
+        json: async () => ({
+          friends: [{ _id: 'f1', username: 'jorge', profilePicture }],
+          friendRequests: []
+        })
+      };
+    }));
+
+    const { container, unmount } = render(<FriendsScreen player={me} onBack={() => {}} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(container.querySelector('.friend-avatar img')).toHaveAttribute('src', '/assets/avatar1.jpg');
+
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(container.querySelector('.friend-avatar img')).toHaveAttribute('src', '/assets/avatar3.jpg');
+
+    unmount();
+    vi.useRealTimers();
   });
 
   it('shows empty states', async () => {
@@ -83,7 +120,8 @@ describe('FriendsScreen', () => {
     const user = userEvent.setup();
     render(<FriendsScreen player={me} onBack={() => {}} />);
 
-    await user.type(screen.getByPlaceholderText('Search username...'), 'ji');
+    const search = screen.getByRole('searchbox', { name: 'Search players by username' });
+    await user.type(search, 'ji');
     const results = await screen.findByText('jim');
     const row = results.closest('.search-result');
     expect(screen.queryAllByText('Mush')).toHaveLength(0);
@@ -103,15 +141,78 @@ describe('FriendsScreen', () => {
     expect(await screen.findByText('No players found.')).toBeInTheDocument();
   });
 
-  it('opens a chat with a friend', async () => {
+  it('opens a chat with the friend profile picture', async () => {
     mockFetch([
-      lists([{ _id: 'f1', username: 'jorge' }], []),
+      lists([{ _id: 'f1', username: 'jorge', profilePicture: '/assets/avatar2.jpg' }], []),
       { url: 'http://localhost:5000/api/messages/me/f1', body: [] }
     ]);
     const user = userEvent.setup();
-    render(<FriendsScreen player={me} messageCounts={{ f1: 4 }} onBack={() => {}} />);
+    const { container } = render(<FriendsScreen player={me} messageCounts={{ f1: 4 }} onBack={() => {}} />);
 
     await user.click(await screen.findByRole('button', { name: 'Chat with jorge, 4 unread messages' }));
     expect(await screen.findByText('No messages yet. Say hello!')).toBeInTheDocument();
+    const friendPictures = container.querySelectorAll('.chat-header-avatar img, .chat-large-avatar img');
+    expect(friendPictures).toHaveLength(2);
+    friendPictures.forEach(image => expect(image).toHaveAttribute('src', '/assets/avatar2.jpg'));
+  });
+
+  it('opens at the latest messages and scrolls down after sending', async () => {
+    let resolveMessages;
+    let messageRequestCount = 0;
+    vi.stubGlobal('fetch', vi.fn(url => {
+      if (url === `${FRIENDS}/me`) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ friends: [{ _id: 'f1', username: 'jorge' }], friendRequests: [] })
+        });
+      }
+
+      if (url === 'http://localhost:5000/api/messages/me/f1') {
+        messageRequestCount += 1;
+        if (messageRequestCount > 1) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => [
+              { _id: 'm1', sender: { _id: 'f1' }, message: 'Latest message' },
+              { _id: 'm2', sender: { _id: 'me' }, message: 'My reply' }
+            ]
+          });
+        }
+        return new Promise(resolve => {
+          resolveMessages = resolve;
+        });
+      }
+
+      if (url === 'http://localhost:5000/api/messages/send') {
+        return Promise.resolve({ ok: true, json: async () => ({}) });
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    const user = userEvent.setup();
+    render(<FriendsScreen player={me} onBack={() => {}} />);
+    await user.click(await screen.findByRole('button', { name: 'Chat with jorge' }));
+
+    const loadingMessage = await screen.findByText('Loading messages...');
+    const messagesContainer = loadingMessage.closest('.instagram-chat-messages');
+    Object.defineProperty(messagesContainer, 'scrollHeight', { configurable: true, value: 900 });
+
+    await act(async () => {
+      resolveMessages({
+        ok: true,
+        json: async () => [{ _id: 'm1', sender: { _id: 'f1' }, message: 'Latest message' }]
+      });
+    });
+
+    expect(await screen.findByText('Latest message')).toBeInTheDocument();
+    expect(messagesContainer.scrollTop).toBe(900);
+
+    messagesContainer.scrollTop = 0;
+    await user.type(screen.getByPlaceholderText('Message jorge...'), 'My reply');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('My reply')).toBeInTheDocument();
+    expect(messagesContainer.scrollTop).toBe(900);
   });
 });

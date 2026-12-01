@@ -4,7 +4,7 @@ import Card, { WELCOME_CARDS } from '../components/Card.jsx';
 export default function WelcomeScreen({ onStart, onGuest, onTutorial }) {
   return (
     <>
-      <h1>A good hand. Better company.</h1>
+      <h1>A good hand, Better company</h1>
       <div className="layout">
         <section className="table welcome-table">
           <div className="cards">

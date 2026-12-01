@@ -54,6 +54,13 @@ describe('AppHeader', () => {
     expect(onLogOut).toHaveBeenCalled();
   });
 
+  it('hides the top navigation while viewing the profile', () => {
+    renderHeader({ type: 'registered', name: 'Mush' }, 'profile');
+
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
+    expect(screen.queryByText('1,250 chips')).not.toBeInTheDocument();
+  });
+
   it('lets registered players open the feedback form', async () => {
     const onFeedback = vi.fn();
     const user = userEvent.setup();

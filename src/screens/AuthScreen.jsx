@@ -42,12 +42,13 @@ export default function AuthScreen({ mode, setMode, onSuccess, onGuest }) {
         token: data.token,
         role: data.player.role || 'player',
         profilePicture: data.player.profilePicture || '',
+        profileLevel: data.player.profileLevel || 'rookie',
         ...(data.player.chips !== undefined ? { chips: data.player.chips } : {})
       });
     } catch (error) {
       setMessage(
         error.message === 'Failed to fetch'
-          ? 'Cannot connect to the server. Make sure your backend is running.'
+          ? 'Incorrect email or password. Try again.'
           : error.message
       );
     } finally {
@@ -59,7 +60,7 @@ export default function AuthScreen({ mode, setMode, onSuccess, onGuest }) {
   return (
     <div className="auth-layout">
       <section className="auth-table" aria-hidden="true">
-        <p className="auth-tagline">A good hand.<br />Better company.</p>
+        <p className="auth-tagline">A good hand<br />Better company</p>
         <div className="auth-cards">
           <Card card={WELCOME_CARDS[0]} />
           <Card card={WELCOME_CARDS[1]} />
@@ -67,45 +68,63 @@ export default function AuthScreen({ mode, setMode, onSuccess, onGuest }) {
       </section>
 
     <section className="panel auth-panel">
-      <h1>{mode === 'register' ? 'Join the club.' : 'Welcome back.'}</h1>
+      <h1>{mode === 'register' ? 'Join the club' : 'Welcome back'}</h1>
 
       <form onSubmit={handleSubmit}>
         {mode === 'register' && (
           <label>
             Username
-            <input
-              value={username}
-              onChange={e => setUsername(e.target.value)}
-              required
-              autoComplete="username"
-              placeholder="Choose your name"
-            />
+            <span className="auth-input-wrap">
+              <svg className="auth-field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+              </svg>
+              <input
+                value={username}
+                onChange={e => setUsername(e.target.value)}
+                required
+                autoComplete="username"
+                placeholder="Choose your name"
+              />
+            </span>
           </label>
         )}
 
         <label>
           Email
-          <input
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-            placeholder="you@example.com"
-          />
+          <span className="auth-input-wrap">
+            <svg className="auth-field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m4 7 8 6 8-6" />
+            </svg>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+              placeholder="username@example.com"
+            />
+          </span>
         </label>
 
         <label>
           Password
-          <input
-            type="password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            required
-            minLength={mode === 'register' ? 8 : undefined}
-            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-            placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}
-          />
+          <span className="auth-input-wrap">
+            <svg className="auth-field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="4" y="10" width="16" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+            </svg>
+            <input
+              type="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              required
+              minLength={mode === 'register' ? 8 : undefined}
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}
+            />
+          </span>
         </label>
 
         {message && <p className="form-error" role="alert">{message}</p>}

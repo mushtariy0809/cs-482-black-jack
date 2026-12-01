@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   useTables,
   sendTableChat,
@@ -15,6 +15,7 @@ export default function TableChat({
   const [minimized, setMinimized] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const messagesContainer = useRef(null);
 
   const reactions = [
     'Good luck 🍀',
@@ -51,6 +52,16 @@ export default function TableChat({
       )
     );
   });
+
+  const latestMessage = activeChat === 'table'
+    ? messages[messages.length - 1]
+    : privateConversation[privateConversation.length - 1];
+
+  useEffect(() => {
+    if (!minimized && messagesContainer.current) {
+      messagesContainer.current.scrollTop = messagesContainer.current.scrollHeight;
+    }
+  }, [activeChat, latestMessage, minimized]);
 
   async function sendMessage(text) {
     let result;
@@ -181,7 +192,7 @@ export default function TableChat({
           // Message feed
           React.createElement(
             'div',
-            { className: 'table-chat-messages' },
+            { className: 'table-chat-messages', ref: messagesContainer },
 
             activeChat === 'table'
               ? messages.length === 0

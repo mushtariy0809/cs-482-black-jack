@@ -6,6 +6,7 @@ const { Server } = require('socket.io');
 const { io: connect } = require('socket.io-client');
 const { TableStore } = require('../realtime/tableStore');
 const { attachTableSockets } = require('../realtime/socket');
+const Player = require('../models/Player');
 
 // Two "browser windows" talking to a real Socket.IO server (no database)
 test('lobby updates reach every connected player live', async t => {
@@ -79,6 +80,53 @@ test('connections without a clientId are refused', async t => {
 
   const error = await new Promise(resolve => socket.once('connect_error', resolve));
   assert.match(error.message, /clientId/);
+});
+
+test('admin presence subscribers receive live login and logout updates', async t => {
+  process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
+  const jwt = require('jsonwebtoken');
+  const query = {
+    select() { return this; },
+    lean: async () => ({ role: 'admin' })
+  };
+  t.mock.method(Player, 'findById', () => query);
+
+  const server = http.createServer();
+  const io = new Server(server);
+  attachTableSockets(io, new TableStore());
+  await new Promise(resolve => server.listen(0, resolve));
+  const url = `http://localhost:${server.address().port}`;
+  const tokenFor = playerId => jwt.sign({ playerId }, process.env.JWT_SECRET);
+  const admin = connect(url, {
+    auth: { clientId: 'admin-client-01', name: 'Admin', token: tokenFor('admin-player') }
+  });
+
+  t.after(() => {
+    admin.close();
+    io.close();
+  });
+
+  await new Promise(resolve => admin.once('connect', resolve));
+  const snapshot = await new Promise((resolve, reject) => {
+    admin.timeout(3000).emit('admin:presence:subscribe', (error, result) => {
+      if (error) return reject(error);
+      resolve(result);
+    });
+  });
+  assert.equal(snapshot.ok, true);
+  assert.ok(snapshot.onlinePlayerIds.includes('admin-player'));
+
+  const onlineUpdate = new Promise(resolve => admin.once('players:presence', resolve));
+  const player = connect(url, {
+    auth: { clientId: 'player-client-01', name: 'Player', token: tokenFor('player-one') }
+  });
+  t.after(() => player.close());
+  await new Promise(resolve => player.once('connect', resolve));
+  assert.deepEqual(await onlineUpdate, { playerId: 'player-one', online: true });
+
+  const offlineUpdate = new Promise(resolve => admin.once('players:presence', resolve));
+  player.disconnect();
+  assert.deepEqual(await offlineUpdate, { playerId: 'player-one', online: false });
 });
 
 // Private table + friend invite + video ad, end to end over Socket.IO

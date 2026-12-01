@@ -1,4 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { io } from 'socket.io-client';
+import { API_URL } from '../apiUrl.js';
+import { getClientId } from '../realtime/clientId.js';
 import { adminRequest } from './adminApi.js';
 import AdRevenue from './AdRevenue.jsx';
 import FeedbackInbox from './FeedbackInbox.jsx';
@@ -41,7 +44,7 @@ function Overview({ token, overview, loading, onRefresh }) {
       <div className="admin-page-heading">
         <div>
           <h1>The club at a glance.</h1>
-          <p>Live operations and saved game statistics</p>
+          <p>Saved game statistics and top player wins</p>
         </div>
         <button className="admin-quiet-button" onClick={onRefresh} disabled={loading}>
           {loading ? 'Updating…' : 'Refresh'}
@@ -51,7 +54,7 @@ function Overview({ token, overview, loading, onRefresh }) {
       <section className="admin-metrics" aria-label="Dashboard metrics">
         <Metric label="Players" value={overview?.metrics.players} note="Registered accounts" />
         <Metric label="Rounds" value={overview?.metrics.rounds} note="Saved game history" />
-        <Metric label="Online now" value={overview?.metrics.onlineNow} note="Connected clients" />
+        <Metric label="Online accounts" value={overview?.metrics.onlineNow} note="Registered accounts connected" />
         <Metric label="Active tables" value={overview?.metrics.activeTables} note="Tables with seated players" />
       </section>
 
@@ -78,14 +81,24 @@ function Overview({ token, overview, loading, onRefresh }) {
           </div>
         </article>
 
-        <article className="admin-panel admin-operations-panel">
-          <h2>Live operations</h2>
-          <dl>
-            <div><dt>Online now</dt><dd>{overview ? number(overview.metrics.onlineNow) : '—'}</dd></div>
-            <div><dt>Active tables</dt><dd>{overview ? number(overview.metrics.activeTables) : '—'}</dd></div>
-            <div><dt>Game rounds</dt><dd>{overview ? number(overview.metrics.rounds) : '—'}</dd></div>
-            <div><dt>Table capacity</dt><dd>{overview ? number(overview.tables.reduce((total, table) => total + table.maxSeats, 0)) : '—'}</dd></div>
-          </dl>
+        <article className="admin-panel admin-leaderboard-panel">
+          <h2>🏆 Leaderboard</h2>
+          <p className="admin-panel-subtitle">Top 5 players</p>
+          {overview?.leaderboard?.length ? (
+            <ol className="admin-leaderboard" aria-label="Top 5 players by wins">
+              {overview.leaderboard.slice(0, 5).map((entry, index) => (
+                <li key={entry.playerId}>
+                  <span className="admin-leaderboard-rank" aria-label={`Rank ${index + 1}`}>
+                    {['🥇', '🥈', '🥉'][index] || index + 1}
+                  </span>
+                  <span className="admin-leaderboard-name">{entry.username}</span>
+                  <strong>{number(entry.wins)} {entry.wins === 1 ? 'win' : 'wins'}</strong>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="admin-empty">{overview ? 'No player wins recorded yet.' : 'Loading leaderboard…'}</p>
+          )}
         </article>
       </section>
 
@@ -259,7 +272,7 @@ function CreateUserForm({ token, onCreated, onCancel }) {
   );
 }
 
-function PlayerManagement({ token, adminId }) {
+function PlayerManagement({ token, adminId, onlinePlayerIds, presenceMessage }) {
   const [players, setPlayers] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [selectedRole, setSelectedRole] = useState('player');
@@ -269,13 +282,20 @@ function PlayerManagement({ token, adminId }) {
   const [grantingChips, setGrantingChips] = useState(false);
   const [deletingPlayer, setDeletingPlayer] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const onlinePlayerIdsRef = useRef(onlinePlayerIds);
+  onlinePlayerIdsRef.current = onlinePlayerIds;
 
   const loadPlayers = useCallback(async () => {
     setLoading(true);
     try {
       const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
       const result = await adminRequest(token, `/players${query}`);
-      setPlayers(result);
+      setPlayers(onlinePlayerIdsRef.current
+        ? result.map(item => ({
+            ...item,
+            online: onlinePlayerIdsRef.current.has(item.id)
+          }))
+        : result);
       setSelectedId(current => result.some(item => item.id === current) ? current : (result[0]?.id || ''));
     } catch (error) {
       setMessage(error.message);
@@ -288,6 +308,14 @@ function PlayerManagement({ token, adminId }) {
     const timer = setTimeout(loadPlayers, 200);
     return () => clearTimeout(timer);
   }, [loadPlayers]);
+
+  useEffect(() => {
+    if (!onlinePlayerIds) return;
+    setPlayers(current => current.map(item => ({
+      ...item,
+      online: onlinePlayerIds.has(item.id)
+    })));
+  }, [onlinePlayerIds]);
 
   const selectedPlayer = useMemo(
     () => players.find(item => item.id === selectedId) || null,
@@ -307,7 +335,9 @@ function PlayerManagement({ token, adminId }) {
         method: 'PATCH',
         body: JSON.stringify({ role: selectedRole })
       });
-      setPlayers(current => current.map(item => item.id === updated.id ? updated : item));
+      setPlayers(current => current.map(item => item.id === updated.id
+        ? { ...item, ...updated, online: item.online }
+        : item));
       setMessage('Account role updated.');
     } catch (error) {
       setMessage(error.message);
@@ -323,7 +353,9 @@ function PlayerManagement({ token, adminId }) {
         method: 'POST',
         body: JSON.stringify({ amount: 1000 })
       });
-      setPlayers(current => current.map(item => item.id === updated.id ? updated : item));
+      setPlayers(current => current.map(item => item.id === updated.id
+        ? { ...item, ...updated, online: item.online }
+        : item));
       setMessage(`Gave 1,000 chips to ${updated.username}.`);
     } catch (error) {
       setMessage(error.message);
@@ -355,7 +387,10 @@ function PlayerManagement({ token, adminId }) {
   }
 
   function handleUserCreated(created) {
-    setPlayers(current => [created, ...current.filter(item => item.id !== created.id)]);
+    setPlayers(current => [{
+      ...created,
+      online: onlinePlayerIdsRef.current?.has(created.id) || false
+    }, ...current.filter(item => item.id !== created.id)]);
     setSelectedId(created.id);
     setShowCreateForm(false);
     setMessage(`Created account for ${created.username}.`);
@@ -379,6 +414,7 @@ function PlayerManagement({ token, adminId }) {
           onCancel={() => setShowCreateForm(false)}
         />
       )}
+      {presenceMessage && <p className="admin-feedback" role="status">{presenceMessage}</p>}
       <div className="admin-player-layout">
         <section className="admin-panel admin-player-list">
           <label className="admin-search">
@@ -409,7 +445,11 @@ function PlayerManagement({ token, adminId }) {
                     <td><span className={`admin-role-tag admin-role-${item.role}`}>{item.role}</span></td>
                     <td>{number(item.chips ?? 1000)}</td>
                     <td>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</td>
-                    <td><span className="admin-status admin-status-active">Active</span></td>
+                    <td>
+                      <span className={`admin-status admin-status-${item.online ? 'online' : 'offline'}`}>
+                        {item.online ? 'Online' : 'Offline'}
+                      </span>
+                    </td>
                   </tr>
                 ))}
                 {!players.length && (
@@ -425,7 +465,11 @@ function PlayerManagement({ token, adminId }) {
           {selectedPlayer ? (
             <>
               <div className="admin-player-title">
-                <div className="admin-avatar">{selectedPlayer.username.charAt(0).toUpperCase()}</div>
+                <div className="admin-avatar">
+                  {selectedPlayer.profilePicture
+                    ? <img src={selectedPlayer.profilePicture} alt={`${selectedPlayer.username}'s profile picture`} />
+                    : selectedPlayer.username.charAt(0).toUpperCase()}
+                </div>
                 <div><h2>{selectedPlayer.username}</h2><p>{selectedPlayer.email}</p></div>
               </div>
               <div className="admin-player-chips">
@@ -471,6 +515,8 @@ export default function AdminDashboard({ player, onLogout }) {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [onlinePlayerIds, setOnlinePlayerIds] = useState(null);
+  const [presenceMessage, setPresenceMessage] = useState('');
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -489,6 +535,48 @@ export default function AdminDashboard({ player, onLogout }) {
     const interval = setInterval(loadOverview, 30000);
     return () => clearInterval(interval);
   }, [loadOverview]);
+
+  useEffect(() => {
+    let active = true;
+    const socket = io(API_URL, {
+      autoConnect: false,
+      auth: {
+        clientId: getClientId(),
+        name: player.name,
+        token: player.token
+      }
+    });
+
+    socket.on('players:presence', ({ playerId, online }) => {
+      setOnlinePlayerIds(current => {
+        const next = new Set(current || []);
+        if (online) next.add(playerId);
+        else next.delete(playerId);
+        return next;
+      });
+    });
+    socket.on('connect', () => {
+      socket.timeout(8000).emit('admin:presence:subscribe', (requestError, result) => {
+        if (!active) return;
+        if (requestError || !result?.ok) {
+          setPresenceMessage(result?.message || 'Live player status is unavailable; reconnecting…');
+          return;
+        }
+
+        setOnlinePlayerIds(new Set(result.onlinePlayerIds));
+        setPresenceMessage('');
+      });
+    });
+    socket.on('connect_error', () => {
+      if (active) setPresenceMessage('Live player status is unavailable; reconnecting…');
+    });
+    socket.connect();
+
+    return () => {
+      active = false;
+      socket.disconnect();
+    };
+  }, [player.name, player.token]);
 
   return (
     <div className="admin-shell">
@@ -511,7 +599,14 @@ export default function AdminDashboard({ player, onLogout }) {
       <main className="admin-main">
         {error && <p className="admin-error" role="alert">{error}</p>}
         {tab === 'overview' && <Overview token={player.token} overview={overview} loading={loading} onRefresh={loadOverview} />}
-        {tab === 'players' && <PlayerManagement token={player.token} adminId={player.id} />}
+        {tab === 'players' && (
+          <PlayerManagement
+            token={player.token}
+            adminId={player.id}
+            onlinePlayerIds={onlinePlayerIds}
+            presenceMessage={presenceMessage}
+          />
+        )}
         {tab === 'ads' && <AdRevenue token={player.token} />}
         {tab === 'feedback' && <FeedbackInbox token={player.token} />}
       </main>

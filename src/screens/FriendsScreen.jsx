@@ -2,15 +2,23 @@ import React, { useEffect, useState } from 'react';
 import ChatScreen from './ChatScreen.jsx';
 import { fetchFriends, friendAction, searchPlayers } from '../friends/friendsApi.js';
 
-function Avatar({ name }) {
-  return <div className="friend-avatar">{name.charAt(0).toUpperCase()}</div>;
+const FRIENDS_REFRESH_INTERVAL_MS = 3000;
+
+function Avatar({ person }) {
+  return (
+    <div className="friend-avatar">
+      {person.profilePicture
+        ? <img src={person.profilePicture} alt="" />
+        : person.username.charAt(0).toUpperCase()}
+    </div>
+  );
 }
 
 // One row: avatar, name, then whatever buttons the list needs
 function FriendRow({ person, className = 'friend-card', subtitle, children }) {
   return (
     <div className={className}>
-      <Avatar name={person.username} />
+      <Avatar person={person} />
       <div className="friend-details">
         <h3>{person.username}</h3>
         {subtitle && <span>{subtitle}</span>}
@@ -118,13 +126,20 @@ function PlayerSearch({ player, onAdd }) {
       <h2>Find a Friend</h2>
       <p>Search for other registered players.</p>
 
-      <input
-        type="text"
-        placeholder="Search username..."
-        className="friends-search"
-        value={searchTerm}
-        onChange={e => setSearchTerm(e.target.value)}
-      />
+      <label className="friends-search-wrap">
+        <svg className="friends-search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="10.8" cy="10.8" r="6.3" />
+          <path d="m15.5 15.5 4.2 4.2" />
+        </svg>
+        <input
+          type="search"
+          placeholder="Search username..."
+          aria-label="Search players by username"
+          className="friends-search"
+          value={searchTerm}
+          onChange={e => setSearchTerm(e.target.value)}
+        />
+      </label>
 
       <div className="search-results">
         <h3>Registered Players</h3>
@@ -144,13 +159,42 @@ export default function FriendsScreen({ player, onBack, messageCounts = {} }) {
   function showFriends(data) {
     setFriends(data.friends);
     setFriendRequests(data.friendRequests);
+    setSelectedFriend(current => {
+      if (!current) return current;
+      return data.friends.find(friend => friend._id === current._id) || current;
+    });
   }
 
   useEffect(() => {
-    fetchFriends(player.id)
-      .then(showFriends)
-      .catch(() => setError('Unable to load your friends.'))
-      .finally(() => setLoading(false));
+    let active = true;
+    let initialRequest = true;
+
+    async function refreshFriends() {
+      try {
+        const data = await fetchFriends(player.id);
+        if (!active) return;
+        showFriends(data);
+        setError('');
+      } catch (fetchError) {
+        console.error('Friends refresh error:', fetchError);
+        if (active && initialRequest) setError('Unable to load your friends.');
+      } finally {
+        if (active && initialRequest) {
+          setLoading(false);
+          initialRequest = false;
+        }
+      }
+    }
+
+    setLoading(true);
+    setError('');
+    refreshFriends();
+    const interval = setInterval(refreshFriends, FRIENDS_REFRESH_INTERVAL_MS);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [player.id]);
 
   // Runs a friend action, tells the player how it went, and optionally reloads the lists

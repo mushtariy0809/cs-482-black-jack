@@ -216,6 +216,45 @@
   background: linear-gradient(#4ee0a9, #147450);
 }
 
+.admin-leaderboard {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-leaderboard li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(115, 145, 127, 0.14);
+  border-radius: 8px;
+  background: rgba(3, 15, 11, 0.28);
+  font-size: 11px;
+}
+
+.admin-leaderboard-rank {
+  color: var(--gold);
+  font-weight: 700;
+  text-align: center;
+}
+
+.admin-leaderboard-name {
+  overflow: hidden;
+  color: var(--cream);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-leaderboard li strong {
+  color: var(--mint-soft);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
 .admin-operations-panel dl,
 .admin-results-panel dl {
   margin: 20px 0 0;
@@ -311,6 +350,11 @@
 .admin-status-in_game {
   background: rgba(201, 164, 92, 0.14);
   color: var(--gold);
+}
+
+.admin-status-offline {
+  background: rgba(130, 150, 140, 0.12);
+  color: #90aa9c;
 }
 
 .admin-status-full {
@@ -415,11 +459,21 @@
   display: grid;
   flex: none;
   place-items: center;
+  overflow: hidden;
   border: 1px solid var(--gold-line);
   border-radius: 50%;
   background: #12372c;
   color: var(--gold);
   font: 600 18px var(--font-display);
+}
+
+.admin-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.12);
 }
 
 .admin-player-title h2 {
@@ -436,7 +490,7 @@
 }
 
 .admin-permission-note {
-  margin: -5px 0 0;
+  margin: 6px 0 8px;
   color: #8ca89a;
   font-size: 10px;
   line-height: 1.6;
@@ -511,6 +565,10 @@
   border-radius: 8px;
   background: rgba(18, 55, 44, 0.7);
   font-size: 12px;
+}
+
+.admin-feedback + .admin-feedback-layout {
+  margin-top: 16px;
 }
 
 .admin-error {
@@ -704,6 +762,9 @@
 }
 
 .admin-ticket-message {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 90%;
   padding: 15px;
   border: 1px solid rgba(115, 145, 127, 0.08);
   border-radius: 10px;
@@ -711,6 +772,7 @@
 }
 
 .admin-ticket-admin-message {
+  align-self: flex-end;
   border-color: rgba(114, 237, 190, 0.1);
   background: rgba(4, 22, 16, 0.72);
 }

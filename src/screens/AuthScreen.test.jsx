@@ -28,7 +28,7 @@ describe('AuthScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ email: 'm@x.com', password: 'secret123' });
-    expect(onSuccess).toHaveBeenCalledWith({ type: 'registered', name: 'mush', id: 'p1', email: 'm@x.com', token: 'jwt', role: 'player', profilePicture: '/assets/avatar2.jpg' });
+    expect(onSuccess).toHaveBeenCalledWith({ type: 'registered', name: 'mush', id: 'p1', email: 'm@x.com', token: 'jwt', role: 'player', profilePicture: '/assets/avatar2.jpg', profileLevel: 'rookie' });
   });
 
   it('passes the admin role back after admin login', async () => {
@@ -53,7 +53,8 @@ describe('AuthScreen', () => {
       email: 'admin@example.com',
       token: 'admin-jwt',
       role: 'admin',
-      profilePicture: ''
+      profilePicture: '',
+      profileLevel: 'rookie'
     });
   });
 
@@ -62,7 +63,8 @@ describe('AuthScreen', () => {
     const { onSuccess, user } = renderAuth();
 
     await user.click(screen.getByRole('button', { name: 'New here? Create account' }));
-    expect(screen.getByRole('heading', { name: 'Join the club.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Join the club' })).toBeInTheDocument();
+    expect(document.querySelectorAll('.auth-field-icon')).toHaveLength(3);
 
     await user.type(screen.getByLabelText('Username'), 'mush');
     await user.type(screen.getByLabelText('Email'), 'm@x.com');
@@ -93,7 +95,7 @@ describe('AuthScreen', () => {
     await user.type(screen.getByLabelText('Password'), 'x');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Make sure your backend is running');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password. Try again.');
   });
 
   it('lets the player continue as a guest', async () => {

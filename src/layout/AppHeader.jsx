@@ -14,7 +14,10 @@ export default function AppHeader({
   const registered = player?.type === 'registered';
 
   return (
-    <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+    <header
+      className={screen === 'profile' ? 'profile-main-header' : undefined}
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+    >
       <a
         className="brand"
         href="#"
@@ -27,31 +30,33 @@ export default function AppHeader({
         21 CLUB
       </a>
 
-      <nav aria-label="Main navigation">
-        <button className={screen !== 'tutorial' && screen !== 'history' ? 'active' : ''} onClick={onHome}>
-          Play
-        </button>
-        <button className={screen === 'tutorial' ? 'active' : ''} onClick={() => onNavigate('tutorial')}>
-          How to play
-        </button>
-
-        {registered && (
-          <button className={screen === 'history' ? 'active' : ''} onClick={() => onNavigate('history')}>
-            History
+      {screen !== 'profile' && (
+        <nav aria-label="Main navigation">
+          <button className={screen !== 'tutorial' && screen !== 'history' ? 'active' : ''} onClick={onHome}>
+            Play
           </button>
-        )}
+          <button className={screen === 'tutorial' ? 'active' : ''} onClick={() => onNavigate('tutorial')}>
+            How to play
+          </button>
 
-        {registered && (
-          <ProfileMenu
-            player={player}
-            notificationCount={notificationCount}
-            friendRequestCount={friendRequestCount}
-            onProfile={() => onNavigate('profile')}
-            onFriends={() => onNavigate('friends')}
-            onLogOut={onLogOut}
-          />
-        )}
-      </nav>
+          {registered && (
+            <button className={screen === 'history' ? 'active' : ''} onClick={() => onNavigate('history')}>
+              History
+            </button>
+          )}
+
+          {registered && (
+            <ProfileMenu
+              player={player}
+              notificationCount={notificationCount}
+              friendRequestCount={friendRequestCount}
+              onProfile={() => onNavigate('profile')}
+              onFriends={() => onNavigate('friends')}
+              onLogOut={onLogOut}
+            />
+          )}
+        </nav>
+      )}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginLeft: 'auto' }}>
         <ConnectionPill />
@@ -98,11 +103,14 @@ export default function AppHeader({
           </button>
         )}
         {player && adButton}
-        {player ? (
-          <span className="chips-counter">{chips.toLocaleString()} chips</span>
-        ) : (
+        {player && screen !== 'profile' ? (
+          <span className="chips-counter">
+            <img className="chips-counter-icon" src="/assets/chip-stack.png" alt="" />
+            <span className="chips-counter-text">{chips.toLocaleString()} chips</span>
+          </span>
+        ) : !player ? (
           <span className="practice-tag">Practice mode</span>
-        )}
+        ) : null}
       </div>
     </header>
   );

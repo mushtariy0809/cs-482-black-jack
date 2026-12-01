@@ -61,6 +61,18 @@
   box-shadow: 0 28px 80px #000b;
 }
 
+.feedback-dialog-chat {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.feedback-dialog-chat .feedback-eyebrow,
+.feedback-dialog-chat > h2,
+.feedback-dialog-chat .feedback-tabs {
+  flex: none;
+}
+
 .feedback-close {
   position: absolute;
   top: 12px;
@@ -207,6 +219,111 @@
   overflow: auto;
 }
 
+.feedback-history-chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+
+.feedback-chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.feedback-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 2px 0 14px;
+  border-bottom: 1px solid rgba(115, 145, 127, 0.2);
+}
+
+.feedback-chat-header > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.feedback-chat-header h3 {
+  overflow: hidden;
+  margin: 0;
+  color: var(--cream);
+  font-size: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feedback-dialog .feedback-back-to-tickets {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-color: rgba(115, 145, 127, 0.2);
+  border-radius: 14px;
+  background: linear-gradient(#0d2b22, #061a14);
+}
+
+.feedback-back-to-tickets svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.feedback-ticket-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feedback-ticket-badges span {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-transform: capitalize;
+}
+
+.feedback-ticket-status-resolved {
+  background: rgba(114, 237, 190, 0.2);
+  color: #72edbe;
+}
+
+.feedback-ticket-status-open {
+  background: rgba(240, 138, 119, 0.16);
+  color: #f0a08d;
+}
+
+.feedback-ticket-importance-high {
+  background: rgba(242, 211, 136, 0.2);
+  color: #f2d388;
+}
+
+.feedback-ticket-importance-medium {
+  background: rgba(219, 169, 93, 0.18);
+  color: #e4b974;
+}
+
+.feedback-ticket-importance-low {
+  background: rgba(158, 191, 170, 0.16);
+  color: #b7cfc0;
+}
+
 .feedback-history-list {
   display: flex;
   flex-direction: column;
@@ -250,16 +367,20 @@
 
 .feedback-history-detail {
   display: flex;
+  flex: 1;
+  min-height: 0;
   flex-direction: column;
   gap: 9px;
+  overflow-y: auto;
+  padding: 8px 14px 8px 4px;
+  scrollbar-gutter: stable;
 }
 
-.feedback-history-description,
-.feedback-history-reply {
+.feedback-history-message {
+  max-width: 86%;
   margin: 0;
   padding: 12px;
   border-radius: 8px;
-  background: rgba(19, 57, 44, 0.75);
   color: #c1d9cc;
   font-size: 11px;
   line-height: 1.6;
@@ -267,20 +388,60 @@
   white-space: pre-wrap;
 }
 
-.feedback-history-reply strong {
-  color: var(--mint);
-  font-size: 9px;
+.feedback-player-message {
+  align-self: flex-end;
+  background: rgba(19, 57, 44, 0.88);
 }
 
-.feedback-history-reply p {
+.feedback-admin-message {
+  align-self: flex-start;
+  background: rgba(1, 16, 11, 0.82);
+}
+
+.feedback-history-message strong {
+  color: var(--mint);
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.feedback-history-message p {
   margin: 5px 0 0;
   color: #d3e2d9;
   font-size: 11px;
 }
 
+.feedback-message-time {
+  display: block;
+  margin-top: 6px;
+  color: #91aa9c;
+  font-size: 9px;
+  line-height: 1;
+  text-align: right;
+}
+
 .feedback-history-empty {
   margin: 14px 0;
   text-align: center;
+}
+
+.feedback-reply-form {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.feedback-reply-form textarea {
+  min-height: 72px;
+  max-height: 130px;
+  resize: vertical;
+}
+
+.feedback-dialog .feedback-reply-form button {
+  min-height: 38px;
+  padding: 7px 14px;
+  font-size: 11px;
 }
 
 @media (max-width: 520px) {

@@ -36,6 +36,34 @@
 
 const jwt = require('jsonwebtoken');
 const { AdStore } = require('./adStore');
+const Player = require('../models/Player');
+
+const ADMIN_PRESENCE_ROOM = 'admin:presence';
+
+function getOnlinePlayerIds(io) {
+  const sockets = io.sockets?.sockets?.values?.() || [];
+  return [...new Set(
+    Array.from(sockets)
+      .map(socket => socket.data.client?.playerId)
+      .filter(Boolean)
+      .map(String)
+  )];
+}
+
+function isPlayerConnected(io, playerId, excludedSocketId) {
+  const sockets = io.sockets?.sockets?.values?.() || [];
+  return Array.from(sockets).some(socket =>
+    socket.id !== excludedSocketId &&
+    String(socket.data.client?.playerId || '') === String(playerId)
+  );
+}
+
+function emitPlayerPresence(io, playerId, online) {
+  io.to(ADMIN_PRESENCE_ROOM).emit('players:presence', {
+    playerId: String(playerId),
+    online
+  });
+}
 
 // Are these two accounts friends? (looked up in MongoDB; tests pass their own)
 async function areFriendsInDb(playerId, friendId) {
@@ -303,11 +331,44 @@ function onConnection(shared, socket) {
   if (client.playerId) socket.join(`player:${client.playerId}`);
   shared.openSockets.set(client.clientId, (shared.openSockets.get(client.clientId) ?? 0) + 1);
 
+  socket.on('admin:presence:subscribe', async ack => {
+    if (typeof ack !== 'function') return;
+    if (!client.playerId) {
+      return ack({ ok: false, code: 'admin_required', message: 'Admin access required.' });
+    }
+
+    try {
+      const player = await Player.findById(client.playerId).select('role').lean();
+      if (player?.role !== 'admin') {
+        return ack({ ok: false, code: 'admin_required', message: 'Admin access required.' });
+      }
+
+      await socket.join(ADMIN_PRESENCE_ROOM);
+      return ack({ ok: true, onlinePlayerIds: getOnlinePlayerIds(shared.io) });
+    } catch (error) {
+      console.error('Admin presence subscription error:', error.message);
+      return ack({
+        ok: false,
+        code: 'server_error',
+        message: 'Unable to subscribe to player presence.'
+      });
+    }
+  });
+
+  if (client.playerId && !isPlayerConnected(shared.io, client.playerId, socket.id)) {
+    emitPlayerPresence(shared.io, client.playerId, true);
+  }
+
   // A returning player may still have a seat being held for them
   const held = shared.store.reservationFor(client.clientId);
   if (held) socket.emit('seat:reserved', held);
 
   registerEvents(ctx);
+  socket.on('disconnect', () => {
+    if (client.playerId && !isPlayerConnected(shared.io, client.playerId, socket.id)) {
+      emitPlayerPresence(shared.io, client.playerId, false);
+    }
+  });
 }
 
 // Server -> client events that come from the table store

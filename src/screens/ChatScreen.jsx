@@ -1,5 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { API_URL } from '../apiUrl.js';
+
+function FriendAvatar({ friend, className }) {
+  return (
+    <div className={className} aria-hidden="true">
+      {friend.profilePicture
+        ? <img src={friend.profilePicture} alt="" />
+        : friend.username.charAt(0).toUpperCase()}
+    </div>
+  );
+}
 
 // Private chat with one friend (polls for new messages every 3 seconds)
 export default function ChatScreen({ player, friend, onBack }) {
@@ -7,6 +17,19 @@ export default function ChatScreen({ player, friend, onBack }) {
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const messagesContainer = useRef(null);
+  const hasScrolledOnInitialLoad = useRef(false);
+  const shouldScrollAfterSend = useRef(false);
+
+  useEffect(() => {
+    if (loading || !messagesContainer.current) return;
+
+    if (!hasScrolledOnInitialLoad.current || shouldScrollAfterSend.current) {
+      messagesContainer.current.scrollTop = messagesContainer.current.scrollHeight;
+      hasScrolledOnInitialLoad.current = true;
+      shouldScrollAfterSend.current = false;
+    }
+  }, [loading, messages]);
 
   async function loadMessages() {
     try {
@@ -63,6 +86,7 @@ export default function ChatScreen({ player, friend, onBack }) {
       }
 
       setNewMessage('');
+      shouldScrollAfterSend.current = true;
       await loadMessages();
     } catch (error) {
       setError(error.message);
@@ -77,9 +101,7 @@ export default function ChatScreen({ player, friend, onBack }) {
           ←
         </button>
 
-        <div className="chat-header-avatar">
-          {friend.username.charAt(0).toUpperCase()}
-        </div>
+        <FriendAvatar className="chat-header-avatar" friend={friend} />
 
         <div className="chat-header-info">
           <h2>{friend.username}</h2>
@@ -91,12 +113,10 @@ export default function ChatScreen({ player, friend, onBack }) {
         </div>
       </div>
 
-      <div className="instagram-chat-messages">
+      <div className="instagram-chat-messages" ref={messagesContainer}>
 
         <div className="chat-welcome">
-          <div className="chat-large-avatar">
-            {friend.username.charAt(0).toUpperCase()}
-          </div>
+          <FriendAvatar className="chat-large-avatar" friend={friend} />
 
           <h3>{friend.username}</h3>
           <p>You're connected on 21 CLUB.</p>

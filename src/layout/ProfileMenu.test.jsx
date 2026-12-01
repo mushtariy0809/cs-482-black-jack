@@ -52,6 +52,8 @@ describe('ProfileMenu notifications', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Open profile menu, 7 notifications' }));
+    expect(screen.getByRole('button', { name: 'Log Out' }).querySelector('img'))
+      .toHaveAttribute('src', '/assets/logout-icon.png');
     const viewFriendsButton = screen.getByRole('button', {
       name: 'View Friends, 7 notifications, including 0 friend requests'
     });
